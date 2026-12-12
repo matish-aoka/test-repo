@@ -1,5 +1,6 @@
 // @ts-check
-const { test, expect } = require('@playwright/test');
+const { randomUUID } = require('crypto');
+const { test: base, expect } = require('@playwright/test');
 
 const TODO_ITEMS = [
   'buy some cheese',
@@ -7,32 +8,37 @@ const TODO_ITEMS = [
   'book a doctors appointment'
 ];
 
+const test = base.extend({
+  todoName: async ({ request }, use) => {
+    const todoName = `${TODO_ITEMS[0]} ${randomUUID()}`;
+    await use(todoName);
+    const response = await request.get('/api/remove', { params: { todo: todoName } });
+    expect(response.ok()).toBeTruthy();
+  }
+});
+
 test.beforeEach(async ({ page }) => {
-  await page.goto('https://playwright-todo-app.vercel.app/');
-});
-
-test('add a todo item', async ({ page }) => {
-
-  var todoName = TODO_ITEMS[0];
-
-  // Text input
-  await page.locator('#todo').fill(todoName);
-  await page.locator('#todo').press('Enter');
-
-  // Make sure the list only has one todo item.
-  await expect(page.locator('.Home_card__2SdtB')).toHaveText([
-    todoName
+  await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/list' && response.ok()),
+    page.goto('/')
   ]);
-
+  await expect(page.getByPlaceholder('Enter your exciting TODO item!')).toBeVisible();
 });
 
-test('complete a todo item', async ({ page }) => {
+test('add a todo item', async ({ page, todoName }) => {
+  const todoInput = page.getByPlaceholder('Enter your exciting TODO item!');
+  await todoInput.fill(todoName);
+  await todoInput.press('Enter');
+  await expect(page.getByRole('link', { name: todoName, exact: true })).toBeVisible();
+});
 
-  var todoName = TODO_ITEMS[0];
+test('complete a todo item', async ({ page, todoName }) => {
+  const todoInput = page.getByPlaceholder('Enter your exciting TODO item!');
+  await todoInput.fill(todoName);
+  await todoInput.press('Enter');
 
-  // Text input
-  await page.click(`.Home_card__2SdtB:has-text("buy some cheese")`);
-  
-  // Make sure the list only has one todo item.
-  await expect(page.locator('.Home_card__2SdtB')).not.toHaveText([todoName]);
+  const todo = page.getByRole('link', { name: todoName, exact: true });
+  await expect(todo).toBeVisible();
+  await todo.click();
+  await expect(todo).toBeHidden();
 });
