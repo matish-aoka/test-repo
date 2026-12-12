@@ -14,7 +14,7 @@ export default function Home() {
     let addTodo = (event) => {
         setLoading(true)
         event.preventDefault();
-        fetch('/api/add?todo=' + todo)
+        fetch('/api/add?todo=' + encodeURIComponent(todo))
             .then(res => res.json())
             .then(data => {
                 loadTodos()
@@ -23,7 +23,7 @@ export default function Home() {
 
     let removeTodo = (rtodo) => {
         setLoading(true)
-        fetch('/api/remove?todo=' + rtodo)
+        fetch('/api/remove?todo=' + encodeURIComponent(rtodo))
             .then(res => res.json())
             .then(data => {
                 loadTodos()
